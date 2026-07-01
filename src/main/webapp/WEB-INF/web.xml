@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  E-Mart Online — Web Application Deployment Descriptor
+  Jakarta EE 10 / Servlet 6.0
+-->
+<web-app xmlns="https://jakarta.ee/xml/ns/jakartaee"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="https://jakarta.ee/xml/ns/jakartaee
+                             https://jakarta.ee/xml/ns/jakartaee/web-app_6_0.xsd"
+         version="6.0">
+
+    <display-name>E-Mart Online - Enterprise E-Commerce Platform</display-name>
+
+
+    <session-config>
+        <session-timeout>30</session-timeout>
+        <cookie-config>
+            <http-only>true</http-only>
+            <secure>false</secure> <!-- Set to true in production with HTTPS -->
+        </cookie-config>
+        <tracking-mode>COOKIE</tracking-mode>
+    </session-config>
+
+    <!-- ================================================================== -->
+    <!-- Welcome File List                                                  -->
+    <!-- ================================================================== -->
+    <welcome-file-list>
+        <welcome-file>dashboard</welcome-file>
+    </welcome-file-list>
+
+    <!-- ================================================================== -->
+    <!-- JNDI Resource References                                           -->
+    <!-- Maps application-level names to WildFly-managed resources           -->
+    <!-- ================================================================== -->
+
+    <!-- Embedded H2 DataSource -->
+    <resource-ref>
+        <description>EMart H2 DataSource</description>
+        <res-ref-name>jdbc/EMartDS</res-ref-name>
+        <res-type>javax.sql.DataSource</res-type>
+        <res-auth>Container</res-auth>
+        <lookup-name>java:comp/DefaultDataSource</lookup-name>
+    </resource-ref>
+
+    <!-- JMS Connection Factory -->
+    <resource-ref>
+        <description>EMart JMS Connection Factory</description>
+        <res-ref-name>jms/EMartCF</res-ref-name>
+        <res-type>jakarta.jms.ConnectionFactory</res-type>
+        <res-auth>Container</res-auth>
+        <lookup-name>java:comp/DefaultJMSConnectionFactory</lookup-name>
+    </resource-ref>
+
+    <!-- ================================================================== -->
+    <!-- Error Pages                                                        -->
+    <!-- ================================================================== -->
+    <error-page>
+        <error-code>404</error-code>
+        <location>/error/404.html</location>
+    </error-page>
+    <error-page>
+        <error-code>500</error-code>
+        <location>/error/500.html</location>
+    </error-page>
+
+</web-app>

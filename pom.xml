@@ -1,0 +1,212 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>com.emart</groupId>
+    <artifactId>EMartModernization</artifactId>
+    <version>1.0-SNAPSHOT</version>
+    <name>E-Mart Online - Enterprise E-Commerce Platform</name>
+    <description>
+        Java EE-based modernization of the E-Mart Online e-commerce platform.
+        Targets 10,000+ concurrent users with real-time inventory synchronization,
+        automated order processing, and comprehensive JMS messaging.
+        Developed under the CodeX development umbrella.
+    </description>
+    <packaging>war</packaging>
+
+    <properties>
+        <!-- Build Settings -->
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <maven.compiler.source>11</maven.compiler.source>
+        <maven.compiler.target>11</maven.compiler.target>
+        <failOnMissingWebXml>false</failOnMissingWebXml>
+
+        <!-- Platform Versions -->
+        <jakarta.ee.version>10.0.0</jakarta.ee.version>
+
+        <!-- Persistence Versions -->
+        <hibernate.version>6.4.4.Final</hibernate.version>
+        <mysql.connector.version>8.3.0</mysql.connector.version>
+
+        <!-- Testing Versions -->
+        <junit.version>5.10.2</junit.version>
+        <arquillian.version>1.8.0.Final</arquillian.version>
+        <arquillian.wildfly.version>5.0.1.Final</arquillian.wildfly.version>
+        <shrinkwrap.version>1.2.6</shrinkwrap.version>
+
+        <!-- Plugin Versions -->
+        <maven.war.plugin.version>3.4.0</maven.war.plugin.version>
+        <maven.surefire.version>3.2.5</maven.surefire.version>
+        <maven.failsafe.version>3.2.5</maven.failsafe.version>
+        <maven.compiler.plugin.version>3.12.1</maven.compiler.plugin.version>
+        <wildfly.maven.plugin.version>5.0.1.Final</wildfly.maven.plugin.version>
+    </properties>
+
+  
+    <dependencyManagement>
+        <dependencies>
+  
+            <dependency>
+                <groupId>org.jboss.arquillian</groupId>
+                <artifactId>arquillian-bom</artifactId>
+                <version>${arquillian.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <dependencies>
+
+    
+        <dependency>
+            <groupId>jakarta.platform</groupId>
+            <artifactId>jakarta.jakartaee-api</artifactId>
+            <version>${jakarta.ee.version}</version>
+            <scope>provided</scope>
+        </dependency>
+
+        <dependency>
+            <groupId>org.hibernate.orm</groupId>
+            <artifactId>hibernate-core</artifactId>
+            <version>${hibernate.version}</version>
+            <scope>provided</scope>
+        </dependency>
+
+        <!-- ============================================================= -->
+        <!-- MySQL JDBC Driver                                              -->
+        <!-- Deployed as a WildFly module; included here for local tests    -->
+        <!-- ============================================================= -->
+        <dependency>
+            <groupId>com.mysql</groupId>
+            <artifactId>mysql-connector-j</artifactId>
+            <version>${mysql.connector.version}</version>
+            <scope>runtime</scope>
+        </dependency>
+
+        <!-- ============================================================= -->
+        <!-- Testing Dependencies                                          -->
+        <!-- ============================================================= -->
+
+        <!-- JUnit 5 Jupiter API + Engine -->
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter-api</artifactId>
+            <version>${junit.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter-engine</artifactId>
+            <version>${junit.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter-params</artifactId>
+            <version>${junit.version}</version>
+            <scope>test</scope>
+        </dependency>
+
+        <!-- Arquillian JUnit 5 Integration — Container-managed testing -->
+        <!-- <dependency>
+            <groupId>org.jboss.arquillian.junit5</groupId>
+            <artifactId>arquillian-junit5-container</artifactId>
+            <scope>test</scope>
+        </dependency> -->
+
+        <!-- Arquillian Protocol — Servlet-based test execution -->
+        <!-- <dependency>
+            <groupId>org.jboss.arquillian.protocol</groupId>
+            <artifactId>arquillian-protocol-servlet-jakarta</artifactId>
+            <scope>test</scope>
+        </dependency> -->
+
+        <!-- WildFly Managed Container Adapter for Arquillian -->
+        <!-- <dependency>
+            <groupId>org.wildfly.arquillian</groupId>
+            <artifactId>wildfly-arquillian-container-managed</artifactId>
+            <version>${arquillian.wildfly.version}</version>
+            <scope>test</scope>
+        </dependency> -->
+
+        <!-- ShrinkWrap — Programmatic deployment archive creation -->
+        <!-- <dependency>
+            <groupId>org.jboss.shrinkwrap</groupId>
+            <artifactId>shrinkwrap-api</artifactId>
+            <version>${shrinkwrap.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.jboss.shrinkwrap</groupId>
+            <artifactId>shrinkwrap-impl-base</artifactId>
+            <version>${shrinkwrap.version}</version>
+            <scope>test</scope>
+        </dependency> -->
+
+    </dependencies>
+
+    <build>
+        <finalName>EMart</finalName>
+        <plugins>
+
+            <!-- Java Compiler Plugin -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>${maven.compiler.plugin.version}</version>
+                <configuration>
+                    <source>${maven.compiler.source}</source>
+                    <target>${maven.compiler.target}</target>
+                    <encoding>${project.build.sourceEncoding}</encoding>
+                </configuration>
+            </plugin>
+
+            <!-- WAR Packaging Plugin -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-war-plugin</artifactId>
+                <version>${maven.war.plugin.version}</version>
+                <configuration>
+                    <failOnMissingWebXml>false</failOnMissingWebXml>
+                    <archive>
+                        <manifest>
+                            <addDefaultImplementationEntries>true</addDefaultImplementationEntries>
+                        </manifest>
+                    </archive>
+                </configuration>
+            </plugin>
+
+            <!-- Surefire Plugin — Unit Tests (JUnit 5) -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>${maven.surefire.version}</version>
+                <configuration>
+                    <argLine>-Xmx512m</argLine>
+                </configuration>
+            </plugin>
+
+            <!-- Failsafe Plugin — Integration Tests (Arquillian) -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-failsafe-plugin</artifactId>
+                <version>${maven.failsafe.version}</version>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>integration-test</goal>
+                            <goal>verify</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <!-- WildFly Maven Plugin (Removed) -->
+
+        </plugins>
+    </build>
+
+</project>

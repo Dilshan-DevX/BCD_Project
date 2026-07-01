@@ -1,0 +1,215 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  E-Mart Online — EJB Deployment Descriptor
+  Jakarta EE 10 / EJB 4.0
+
+  Purpose:
+  ========================================================================
+  While Jakarta EE 10 favors annotation-based configuration, the ejb-jar.xml
+  descriptor provides value in the following scenarios:
+
+  1. JNDI Binding Overrides: Maps EJB references to explicit JNDI names,
+     enabling environment-specific lookups without code changes.
+
+  2. Transaction Timeout: Sets transaction timeouts at the bean level,
+     which cannot be specified via annotations in the EJB specification.
+
+  3. Pool Sizing: Configures Stateless bean instance pool sizes for
+     capacity planning under 10,000+ concurrent users.
+
+  4. Timer Configuration: Declares persistent timers that survive
+     server restarts (e.g., batch processing schedules).
+
+  5. Interceptor Ordering: Defines interceptor chains when ordering
+     matters (e.g., security interceptor before audit interceptor).
+
+  Critical Evaluation:
+  ========================================================================
+  XML-based configuration creates a "split configuration" concern where
+  behavior is defined partly in annotations and partly in XML. For EMart,
+  we minimize XML to deployment-specific overrides only, keeping all
+  business logic configuration in annotations.
+  ========================================================================
+-->
+<ejb-jar xmlns="https://jakarta.ee/xml/ns/jakartaee"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="https://jakarta.ee/xml/ns/jakartaee
+                             https://jakarta.ee/xml/ns/jakartaee/ejb-jar_4_0.xsd"
+         version="4.0">
+
+    <description>
+        Enterprise JavaBeans module for the E-Mart Online e-commerce platform.
+        Contains Stateful (cart), Stateless (order, checkout, search),
+        Singleton (cache, config), and Message-Driven (order processor) beans.
+    </description>
+    <display-name>E-Mart Online - EJB Module</display-name>
+
+    <enterprise-beans>
+
+        <!-- ============================================================ -->
+        <!-- Singleton: InventoryCache                                     -->
+        <!-- Transaction timeout: 10s for cache refresh (bulk DB read)     -->
+        <!-- ============================================================ -->
+        <session>
+            <ejb-name>InventoryCache</ejb-name>
+            <ejb-class>com.emart.service.InventoryCache</ejb-class>
+            <session-type>Singleton</session-type>
+            <transaction-type>Container</transaction-type>
+        </session>
+
+        <!-- ============================================================ -->
+        <!-- Singleton: AppConfigBean                                      -->
+        <!-- ============================================================ -->
+        <session>
+            <ejb-name>AppConfigBean</ejb-name>
+            <ejb-class>com.emart.service.AppConfigBean</ejb-class>
+            <session-type>Singleton</session-type>
+            <transaction-type>Container</transaction-type>
+        </session>
+
+        <!-- ============================================================ -->
+        <!-- Stateless: OrderService                                       -->
+        <!-- ============================================================ -->
+        <session>
+            <ejb-name>OrderService</ejb-name>
+            <ejb-class>com.emart.service.OrderService</ejb-class>
+            <session-type>Stateless</session-type>
+            <transaction-type>Container</transaction-type>
+
+            <!-- EJB Reference: InventoryCache Singleton -->
+            <ejb-ref>
+                <ejb-ref-name>ejb/InventoryCache</ejb-ref-name>
+                <ejb-ref-type>Session</ejb-ref-type>
+                <lookup-name>java:module/InventoryCache</lookup-name>
+            </ejb-ref>
+
+            <!-- JMS Resource References -->
+            <resource-ref>
+                <res-ref-name>jms/OrderQueue</res-ref-name>
+                <res-type>jakarta.jms.Queue</res-type>
+                <res-auth>Container</res-auth>
+                <lookup-name>java:global/jms/OrderQueue</lookup-name>
+            </resource-ref>
+        </session>
+
+        <!-- ============================================================ -->
+        <!-- Stateless: CheckOutService                                    -->
+        <!-- ============================================================ -->
+        <session>
+            <ejb-name>CheckOutService</ejb-name>
+            <ejb-class>com.emart.service.CheckOutService</ejb-class>
+            <session-type>Stateless</session-type>
+            <transaction-type>Container</transaction-type>
+
+            <!-- DataSource Reference -->
+            <resource-ref>
+                <res-ref-name>jdbc/EMartDS</res-ref-name>
+                <res-type>javax.sql.DataSource</res-type>
+                <res-auth>Container</res-auth>
+                <lookup-name>java:comp/DefaultDataSource</lookup-name>
+            </resource-ref>
+        </session>
+
+        <!-- ============================================================ -->
+        <!-- Stateless: ProductSearchService                               -->
+        <!-- ============================================================ -->
+        <session>
+            <ejb-name>ProductSearchService</ejb-name>
+            <ejb-class>com.emart.service.ProductSearchService</ejb-class>
+            <session-type>Stateless</session-type>
+            <transaction-type>Container</transaction-type>
+        </session>
+
+        <!-- ============================================================ -->
+        <!-- Stateless: AuditService                                       -->
+        <!-- ============================================================ -->
+        <session>
+            <ejb-name>AuditService</ejb-name>
+            <ejb-class>com.emart.service.AuditService</ejb-class>
+            <session-type>Stateless</session-type>
+            <transaction-type>Container</transaction-type>
+        </session>
+
+        <!-- ============================================================ -->
+        <!-- Stateless: AsyncNotificationService                           -->
+        <!-- ============================================================ -->
+        <session>
+            <ejb-name>AsyncNotificationService</ejb-name>
+            <ejb-class>com.emart.service.AsyncNotificationService</ejb-class>
+            <session-type>Stateless</session-type>
+            <transaction-type>Container</transaction-type>
+        </session>
+
+        <!-- ============================================================ -->
+        <!-- Stateful: ShoppingCartBean                                    -->
+        <!-- ============================================================ -->
+        <session>
+            <ejb-name>ShoppingCartBean</ejb-name>
+            <ejb-class>com.emart.service.ShoppingCartBean</ejb-class>
+            <session-type>Stateful</session-type>
+            <transaction-type>Container</transaction-type>
+        </session>
+
+        <!-- ============================================================ -->
+        <!-- Message-Driven: OrderProcessorMDB                             -->
+        <!-- Full configuration in Phase 3                                 -->
+        <!-- ============================================================ -->
+        <message-driven>
+            <ejb-name>OrderProcessorMDB</ejb-name>
+            <ejb-class>com.emart.service.OrderProcessorMDB</ejb-class>
+            <transaction-type>Container</transaction-type>
+        </message-driven>
+
+        <!-- ============================================================ -->
+        <!-- Message-Driven: NotificationProcessorMDB                      -->
+        <!-- ============================================================ -->
+        <message-driven>
+            <ejb-name>NotificationProcessorMDB</ejb-name>
+            <ejb-class>com.emart.service.NotificationProcessorMDB</ejb-class>
+            <transaction-type>Container</transaction-type>
+        </message-driven>
+
+        <!-- ============================================================ -->
+        <!-- Message-Driven: InventorySyncMDB                              -->
+        <!-- ============================================================ -->
+        <message-driven>
+            <ejb-name>InventorySyncMDB</ejb-name>
+            <ejb-class>com.emart.service.InventorySyncMDB</ejb-class>
+            <transaction-type>Container</transaction-type>
+        </message-driven>
+
+    </enterprise-beans>
+
+    <!-- ================================================================ -->
+    <!-- Assembly Descriptor: Transaction & Security Configuration         -->
+    <!-- ================================================================ -->
+    <assembly-descriptor>
+
+        <!-- Transaction timeouts for specific methods -->
+        <container-transaction>
+            <method>
+                <ejb-name>CheckOutService</ejb-name>
+                <method-name>checkoutCart</method-name>
+            </method>
+            <trans-attribute>Required</trans-attribute>
+        </container-transaction>
+
+        <container-transaction>
+            <method>
+                <ejb-name>AuditService</ejb-name>
+                <method-name>*</method-name>
+            </method>
+            <trans-attribute>RequiresNew</trans-attribute>
+        </container-transaction>
+
+        <container-transaction>
+            <method>
+                <ejb-name>ProductSearchService</ejb-name>
+                <method-name>*</method-name>
+            </method>
+            <trans-attribute>Supports</trans-attribute>
+        </container-transaction>
+
+    </assembly-descriptor>
+
+</ejb-jar>

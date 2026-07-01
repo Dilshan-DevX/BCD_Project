@@ -1,0 +1,170 @@
+# ============================================================================
+# TechMart Online — WildFly Server Configuration
+# JBoss CLI Commands for DataSource, JMS, and Connection Pooling
+# ============================================================================
+# Execution: $WILDFLY_HOME/bin/jboss-cli.sh --connect --file=wildfly-datasource-cli.txt
+# Or execute each command interactively via: $WILDFLY_HOME/bin/jboss-cli.sh --connect
+# ============================================================================
+
+
+# ============================================================================
+# STEP 1: Install MySQL JDBC Driver as a WildFly Module
+# ============================================================================
+# Before running CLI commands, deploy the MySQL driver as a module:
+#
+# 1. Create the module directory:
+#    mkdir -p $WILDFLY_HOME/modules/system/layers/base/com/mysql/main
+#
+# 2. Copy the MySQL Connector/J JAR:
+#    cp mysql-connector-j-8.3.0.jar $WILDFLY_HOME/modules/system/layers/base/com/mysql/main/
+#
+# 3. Create module.xml in the same directory with contents:
+#    <?xml version="1.0" encoding="UTF-8"?>
+#    <module xmlns="urn:jboss:module:1.9" name="com.mysql">
+#        <resources>
+#            <resource-root path="mysql-connector-j-8.3.0.jar"/>
+#        </resources>
+#        <dependencies>
+#            <module name="javax.api"/>
+#            <module name="javax.transaction.api"/>
+#            <module name="jakarta.persistence.api"/>
+#        </dependencies>
+#    </module>
+# ============================================================================
+
+
+# ============================================================================
+# STEP 2: Register the JDBC Driver
+# ============================================================================
+
+/subsystem=datasources/jdbc-driver=mysql:add( \
+    driver-name=mysql, \
+    driver-module-name=com.mysql, \
+    driver-class-name=com.mysql.cj.jdbc.Driver, \
+    driver-xa-datasource-class-name=com.mysql.cj.jdbc.MysqlXADataSource \
+)
+
+
+# ============================================================================
+# STEP 3: Create the TechMart DataSource
+# ============================================================================
+# Connection Pool Sizing Rationale (for 10,000+ concurrent users):
+#
+#   min-pool-size = 20
+#     Maintains 20 warm connections to avoid cold-start latency.
+#     At idle, these consume ~20 MySQL threads + ~2MB total memory.
+#
+#   max-pool-size = 100
+#     MySQL default max_connections = 151. Reserving 51 for admin, replication,
+#     and monitoring tools. 100 connections × ~1MB each ≈ 100MB MySQL memory.
+#     With a 25ms average query time, 100 connections can serve:
+#       100 connections × (1000ms / 25ms) = 4,000 queries/second
+#     Exceeding this requires read replicas or connection-level query caching.
+#
+#   idle-timeout = 10 minutes
+#     Connections idle > 10 min are returned to pool. Prevents MySQL's
+#     wait_timeout (default 28800s) from killing stale connections.
+#
+#   blocking-timeout = 30 seconds
+#     If all 100 connections are in use, a thread waits 30s before
+#     throwing an exception. Prevents indefinite blocking under extreme load.
+#
+#   prepared-statement-cache-size = 50
+#     Caches the 50 most recently used PreparedStatements per connection.
+#     TechMart has ~30 named queries, so 50 provides headroom.
+# ============================================================================
+
+/subsystem=datasources/data-source=TechMartDS:add( \
+    jndi-name=java:jboss/datasources/TechMartDS, \
+    driver-name=mysql, \
+    connection-url=jdbc:mysql://localhost:3306/techmart_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&useUnicode=true&characterEncoding=UTF-8&rewriteBatchedStatements=true, \
+    user-name=techmart_user, \
+    password=techmart_pass, \
+    min-pool-size=20, \
+    max-pool-size=100, \
+    pool-prefill=true, \
+    pool-use-strict-min=false, \
+    idle-timeout-minutes=10, \
+    blocking-timeout-wait-millis=30000, \
+    prepared-statements-cache-size=50, \
+    share-prepared-statements=true, \
+    valid-connection-checker-class-name=org.jboss.jca.adapters.jdbc.extensions.mysql.MySQLValidConnectionChecker, \
+    validate-on-match=true, \
+    background-validation=false, \
+    exception-sorter-class-name=org.jboss.jca.adapters.jdbc.extensions.mysql.MySQLExceptionSorter, \
+    use-java-context=true, \
+    enabled=true \
+)
+
+
+# ============================================================================
+# STEP 4: Test the DataSource Connection
+# ============================================================================
+
+/subsystem=datasources/data-source=TechMartDS:test-connection-in-pool
+
+
+# ============================================================================
+# STEP 5: Configure JMS Queues and Topics
+# ============================================================================
+# Queue: Point-to-Point for order processing (consumed by OrderProcessorMDB)
+# Topic: Pub/Sub for inventory change notifications (Phase 3)
+# ============================================================================
+
+# Order Processing Queue — consumed by OrderProcessorMDB
+jms-queue add \
+    --queue-address=OrderQueue \
+    --entries=java:/jms/OrderQueue java:jboss/exported/jms/OrderQueue \
+    --durable=true
+
+# Inventory Update Topic — publishers: InventoryCache, subscribers: multiple
+jms-topic add \
+    --topic-address=InventoryTopic \
+    --entries=java:/jms/InventoryTopic java:jboss/exported/jms/InventoryTopic
+
+# Notification Queue — email/SMS notification dispatching (Phase 3)
+jms-queue add \
+    --queue-address=NotificationQueue \
+    --entries=java:/jms/NotificationQueue java:jboss/exported/jms/NotificationQueue \
+    --durable=true
+
+
+# ============================================================================
+# STEP 6: Verify Configuration
+# ============================================================================
+
+# List all configured datasources
+/subsystem=datasources:read-resource(recursive=true)
+
+# List all JMS destinations
+/subsystem=messaging-activemq/server=default:read-resource(recursive=true)
+
+
+# ============================================================================
+# MySQL Server Tuning Recommendations (my.cnf / my.ini)
+# ============================================================================
+# [mysqld]
+# # InnoDB Buffer Pool — 70-80% of available RAM for dedicated DB servers
+# innodb_buffer_pool_size = 2G
+#
+# # InnoDB Log File — larger = fewer checkpoints = better write performance
+# innodb_log_file_size = 512M
+#
+# # Connection Limits
+# max_connections = 200
+# wait_timeout = 600
+# interactive_timeout = 600
+#
+# # Query Cache (deprecated in 8.0, use application-level caching)
+# # query_cache_type = 0
+#
+# # Slow Query Log — capture queries > 1 second
+# slow_query_log = 1
+# slow_query_log_file = /var/log/mysql/slow.log
+# long_query_time = 1
+#
+# # Binary Logging (required for replication)
+# log-bin = mysql-bin
+# server-id = 1
+# binlog_format = ROW
+# ============================================================================

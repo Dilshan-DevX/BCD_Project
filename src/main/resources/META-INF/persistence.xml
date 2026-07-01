@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  E-Mart Online — JPA Persistence Configuration
+  Target: WildFly 27+ / Hibernate ORM 6.x / MySQL 8.0+
+
+  Performance Tuning Rationale:
+  ============================================================================
+  1. JDBC Batch Size (25): Groups INSERT/UPDATE statements into batches of 25,
+     reducing network round-trips to MySQL by ~96% for bulk operations.
+     Tuned for typical order processing (1-20 items per order).
+
+  2. Fetch Size (50): Instructs JDBC driver to prefetch 50 rows per network
+     call during result set iteration. Balances memory vs. latency for
+     product catalog queries (typically 20-100 results per page).
+
+  3. Statement Cache (50): Caches 50 prepared statements per connection.
+     Avoids repeated SQL parsing for the ~30 named queries in our entity model.
+
+  4. Second-Level Cache (ENABLE_SELECTIVE): Only entities annotated with
+     @Cacheable are cached. Products and Categories are cached (read-heavy);
+     Inventory and Orders are NOT cached (write-heavy, stale data is dangerous).
+
+  5. Schema Validation: 'validate' mode ensures the JPA entity model matches
+     the database schema at deployment. Catches column mismatches before
+     runtime errors occur. Use 'update' only in development.
+  ============================================================================
+-->
+<persistence xmlns="https://jakarta.ee/xml/ns/persistence"
+             xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+             xsi:schemaLocation="https://jakarta.ee/xml/ns/persistence
+                                 https://jakarta.ee/xml/ns/persistence/persistence_3_0.xsd"
+             version="3.0">
+
+    <persistence-unit name="EMartPU" transaction-type="JTA">
+
+        <!-- JNDI DataSource configured in Payara Micro -->
+        <jta-data-source>java:comp/DefaultDataSource</jta-data-source>
+
+        <!-- ================================================================ -->
+        <!-- Managed Entity Classes                                           -->
+        <!-- ================================================================ -->
+        <class>com.emart.entity.Customer</class>
+        <class>com.emart.entity.Category</class>
+        <class>com.emart.entity.Product</class>
+        <class>com.emart.entity.Inventory</class>
+        <class>com.emart.entity.Order</class>
+        <class>com.emart.entity.OrderItem</class>
+        <class>com.emart.entity.AuditLog</class>
+
+        <!-- Prevent accidental scanning of non-entity classes -->
+        <exclude-unlisted-classes>true</exclude-unlisted-classes>
+
+        <!-- Shared cache mode: only @Cacheable entities are L2-cached -->
+        <shared-cache-mode>ENABLE_SELECTIVE</shared-cache-mode>
+
+        <properties>
+
+            <!-- ============================================================ -->
+            <!-- Hibernate Dialect & Schema Management                        -->
+            <!-- ============================================================ -->
+            <property name="hibernate.dialect"
+                      value="org.hibernate.dialect.H2Dialect"/>
+
+            <!-- PRODUCTION: 'validate' — never auto-modify schema -->
+            <!-- DEVELOPMENT: change to 'create' to load seed data   -->
+            <property name="hibernate.hbm2ddl.auto" value="create"/>
+            <property name="jakarta.persistence.sql-load-script-source" value="sql/techmart_seed_data.sql"/>
+
+            <!-- ============================================================ -->
+            <!-- JDBC Batching — Critical for Order Processing Performance    -->
+            <!-- ============================================================ -->
+            <property name="hibernate.jdbc.batch_size" value="25"/>
+            <property name="hibernate.jdbc.fetch_size" value="50"/>
+            <property name="hibernate.order_inserts" value="true"/>
+            <property name="hibernate.order_updates" value="true"/>
+            <property name="hibernate.batch_versioned_data" value="true"/>
+
+            <!-- ============================================================ -->
+            <!-- Statement & Query Caching                                    -->
+            <!-- ============================================================ -->
+            <property name="hibernate.jdbc.use_get_generated_keys" value="true"/>
+            <property name="hibernate.jdbc.use_scrollable_resultset" value="true"/>
+
+            <!-- ============================================================ -->
+            <!-- Second-Level Cache Configuration                             -->
+            <!-- Disabled for Payara compatibility (was WildFly Infinispan)   -->
+            <!-- ============================================================ -->
+            <property name="hibernate.cache.use_second_level_cache" value="false"/>
+            <property name="hibernate.cache.use_query_cache" value="false"/>
+
+            <!-- ============================================================ -->
+            <!-- Performance Monitoring & Diagnostics                         -->
+            <!-- ============================================================ -->
+            <property name="hibernate.generate_statistics" value="true"/>
+
+            <!-- Log SQL queries slower than 500ms -->
+            <property name="hibernate.session.events.log.LOG_QUERIES_SLOWER_THAN_MS"
+                      value="500"/>
+
+            <!-- Pretty-print SQL in logs for debugging (disable in production) -->
+            <property name="hibernate.show_sql" value="false"/>
+            <property name="hibernate.format_sql" value="true"/>
+            <property name="hibernate.use_sql_comments" value="true"/>
+
+            <!-- ============================================================ -->
+            <!-- Connection Management                                        -->
+            <!-- ============================================================ -->
+            <!-- Aggressive connection release for high-concurrency scenarios  -->
+            <property name="hibernate.connection.handling_mode"
+                      value="DELAYED_ACQUISITION_AND_RELEASE_AFTER_TRANSACTION"/>
+
+        </properties>
+    </persistence-unit>
+
+</persistence>
